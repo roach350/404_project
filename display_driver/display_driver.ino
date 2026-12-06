@@ -15,7 +15,7 @@
 
 #define PCA9685_ADDR 0b1000110
 #define PWM_FREQ 200
-#define DISPLAY_SCAN_INTERVAL 500 //us
+#define DISPLAY_SCAN_INTERVAL 10000 //us
 
 #define BNO085_INT A3
 #define BNO085_NRST A2
@@ -32,7 +32,8 @@ uint8_t display_cols[8] = {DISP_COL_0, DISP_COL_1, DISP_COL_2, DISP_COL_3, DISP_
 
 
 
-uint8_t test_graphic[64] = {	1, 1, 1, 1, 1, 1, 1, 1,
+uint8_t test_graphic[64] = {	
+        1, 1, 1, 1, 1, 1, 1, 1,
 				1, 0, 0, 0, 0, 0, 0, 1,
 				1, 0, 1, 1, 1, 1, 0, 1,
 				1, 0, 1, 0, 0, 1, 0, 1,
@@ -78,10 +79,9 @@ void buffer_pixel_write(uint8_t* buffer, uint8_t x, uint8_t y){
 
 
 
-void display_buffer_write(Adafruit_PWMServoDriver *led_driver, uint8_t columbine, uint8_t *cols, uint8_t *buffer){
+void display_buffer_write(Adafruit_PWMServoDriver *led_driver, uint8_t columbine, uint8_t *buffer){
 	// column scanning is done externally
 	// set rows according to what col is seleced
-
 
 	// get row values based on col
 	uint8_t rows[8];
@@ -96,13 +96,28 @@ void display_buffer_write(Adafruit_PWMServoDriver *led_driver, uint8_t columbine
 
 	
 
+/*
 	for (uint8_t i = 0; i < 8; i++){
 
-		uint8_t row_val = 2048 * rows[i]; // 4096/2 = 2048 (half intensity)
-		led_driver.setPWM(cols[i], 0, row_val);
+		uint16_t row_val = 2048 * rows[i]; // 4096/2 = 2048 (half intensity)
+
+		led_driver->setPWM(i, 0, row_val);
 
 
 	}
+ */
+  //could speed things up?
+  led_driver->setPWM(0, 0, 2048 * rows[0]);
+    led_driver->setPWM(1, 0, 2048 * rows[1]);
+  led_driver->setPWM(2, 0, 2048 * rows[2]);
+    led_driver->setPWM(3, 0, 2048 * rows[3]);
+  led_driver->setPWM(4, 0, 2048 * rows[4]);
+    led_driver->setPWM(5, 0, 2048 * rows[5]);
+  led_driver->setPWM(6, 0, 2048 * rows[6]);
+  led_driver->setPWM(7, 0, 2048 * rows[7]);
+
+
+ 
 }
 
 
@@ -122,6 +137,8 @@ void setup() {
 	working = led_driver.begin();
 	led_driver.setOscillatorFrequency(27000000);
 	led_driver.setPWMFreq(1600);
+  Wire.setClock(400000); //400 khz i2c
+  //Wire.setClock(1000000); //1000 khz i2c
 
 	// zero out
 
@@ -137,7 +154,7 @@ void setup() {
 	 */
 
 	display_scan_time = millis();
-	display_col_sel = 0;
+	display_col_sel = 1;
 
 	Serial.begin(9600);
 	//single_test(0, 0);
@@ -148,13 +165,18 @@ void setup() {
 	pinMode(BNO085_INT, INPUT);
 
 
-	digitalWrite(DISP_COL_0, HIGH);
+	//digitalWrite(DISP_COL_0, HIGH);
 	digitalWrite(BNO085_NRST, HIGH);
+
+  /*
 
 	//enable all rows for testing
 	for (uint8_t pwmnum=0; pwmnum < 8; pwmnum++) {
 		led_driver.setPWM(pwmnum, 0, 4096/2);
 	}
+*/
+
+    display_set_col(display_col_sel);
 
 
 }
@@ -167,17 +189,21 @@ void loop() {
 
 
 	//display col advance
+
 	if (micros() - display_scan_time > DISPLAY_SCAN_INTERVAL){
-		display_set_col(display_col_sel);
 		display_scan_time = micros();
 		if (display_col_sel < 7){
 			display_col_sel++;
 		}else{
 			display_col_sel = 0;
 
-		}		
+		}   
+		display_set_col(display_col_sel);
+		
 	}
 
+
+display_buffer_write(&led_driver, display_col_sel, test_graphic);
 
 	//Serial.println(display_col_sel);
 
