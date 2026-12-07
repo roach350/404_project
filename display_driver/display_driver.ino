@@ -178,11 +178,6 @@ void display_buffer_write(Adafruit_PWMServoDriver *led_driver, uint8_t columbine
 
 	}
  
-  //could speed things up?
-
-
-
- 
 }
 
 void fill_row_buffer(uint8_t *rows, uint8_t *buffer, uint8_t columbine){
@@ -227,7 +222,7 @@ void setup() {
 	uint8_t cols[8] = {DISP_COL_0, DISP_COL_1, DISP_COL_2, DISP_COL_3, DISP_COL_4, DISP_COL_5, DISP_COL_6, DISP_COL_7};
 
 	for (uint8_t i = 0; i < 8; i++){
-		pinMode(i, OUTPUT);
+		pinMode(cols[i], OUTPUT);
 	}
 
 
@@ -254,7 +249,7 @@ void setup() {
 	display_scan_time = micros();
 	display_col_sel = 1;
 
-	Serial.begin(9600);
+	//Serial.begin(9600);
 	//single_test(0, 0);
 
 
