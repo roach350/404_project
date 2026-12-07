@@ -4,6 +4,7 @@
 #include <Wire.h>
 #include <Arduino.h>
 
+#define BUZZER_PIN A0
 #define DISP_COL_0 2
 #define DISP_COL_1 3
 #define DISP_COL_2 4
@@ -20,10 +21,12 @@
 #define BNO085_INT A3
 #define BNO085_NRST A2
 
+#define BOUNCE_INTERVAL 500
 
-
-unsigned long display_scan_time;
+unsigned long display_scan_time, bounce_time;
 uint8_t display_col_sel;
+
+uint8_t row_buffer[8];
 Adafruit_PWMServoDriver led_driver(PCA9685_ADDR);
 bool working;
 
@@ -42,6 +45,35 @@ uint8_t test_graphic[64] = {
 				1, 0, 0, 0, 0, 0, 0, 1,
 				1, 1, 1, 1, 1, 1, 1, 1
 };
+
+uint8_t test_graphic1[64] = {  
+        0, 1, 0, 1, 0, 1, 0, 1,
+        1, 0, 1, 0, 1, 0, 1, 0,
+        0, 1, 0, 1, 0, 1, 0, 1,
+        1, 0, 1, 0, 1, 0, 1, 0,
+        0, 1, 0, 1, 0, 1, 0, 1,
+        1, 0, 1, 0, 1, 0, 1, 0,
+        0, 1, 0, 1, 0, 1, 0, 1,
+        1, 0, 1, 0, 1, 0, 1, 0
+};
+
+
+
+uint8_t test_graphic2[64] = {  
+        0, 0, 0, 1, 0, 0, 0, 0,
+        0, 0, 0, 1, 0, 0, 0, 0,
+        0, 0, 0, 1, 0, 0, 0, 0,
+        0, 0, 0, 1, 0, 0, 0, 0,
+        0, 0, 0, 1, 0, 0, 0, 0,
+        0, 0, 0, 1, 0, 0, 0, 0,
+        0, 0, 0, 1, 0, 0, 0, 0,
+        0, 0, 0, 1, 0, 0, 0, 0
+};
+
+uint8_t bounce_buffer[64];
+
+uint8_t bounce_x, bounce_y;
+int8_t bounce_dx, bounce_dy;
 
 
 void single_test(uint8_t col, uint8_t row){
@@ -77,6 +109,47 @@ void buffer_pixel_write(uint8_t* buffer, uint8_t x, uint8_t y){
 }
 
 
+void bounce(uint8_t *buffer, uint8_t &x, uint8_t &y, int8_t &dx, int8_t &dy){
+
+  buffer_clr(buffer);
+
+  if (x > 6){
+      dx *=-1;
+        tone(BUZZER_PIN, 454, 100);
+
+      
+  }
+   if (y > 6){
+      dy *=-1;
+        tone(BUZZER_PIN, 454, 100);
+
+      
+  }
+
+  if (x < 1){
+      dx *=-1;
+        tone(BUZZER_PIN, 454, 100);
+
+
+  }
+
+  if (y < 1){
+    dy *=-1;
+      tone(BUZZER_PIN, 454, 100);
+
+  }
+
+  x += dx;
+  y += dy;
+
+  buffer_pixel_write(buffer, x, y);
+
+  
+}
+
+
+
+
 
 
 void display_buffer_write(Adafruit_PWMServoDriver *led_driver, uint8_t columbine, uint8_t *buffer){
@@ -96,7 +169,6 @@ void display_buffer_write(Adafruit_PWMServoDriver *led_driver, uint8_t columbine
 
 	
 
-/*
 	for (uint8_t i = 0; i < 8; i++){
 
 		uint16_t row_val = 2048 * rows[i]; // 4096/2 = 2048 (half intensity)
@@ -105,19 +177,45 @@ void display_buffer_write(Adafruit_PWMServoDriver *led_driver, uint8_t columbine
 
 
 	}
- */
+ 
   //could speed things up?
-  led_driver->setPWM(0, 0, 2048 * rows[0]);
-    led_driver->setPWM(1, 0, 2048 * rows[1]);
-  led_driver->setPWM(2, 0, 2048 * rows[2]);
-    led_driver->setPWM(3, 0, 2048 * rows[3]);
-  led_driver->setPWM(4, 0, 2048 * rows[4]);
-    led_driver->setPWM(5, 0, 2048 * rows[5]);
-  led_driver->setPWM(6, 0, 2048 * rows[6]);
-  led_driver->setPWM(7, 0, 2048 * rows[7]);
+
 
 
  
+}
+
+void fill_row_buffer(uint8_t *rows, uint8_t *buffer, uint8_t columbine){
+  rows[0] = buffer[columbine];
+  rows[1] = buffer[columbine + 8];
+  rows[2] = buffer[columbine + 16];
+  rows[3] = buffer[columbine + 24];
+  rows[4] = buffer[columbine + 32];
+  rows[5] = buffer[columbine + 40];
+  rows[6] = buffer[columbine + 48];
+  rows[7] = buffer[columbine + 56];
+
+  
+
+  for (uint8_t i = 0; i < 8; i++){
+
+    uint16_t row_val = 2048 * rows[i]; // 4096/2 = 2048 (half intensity)
+
+  }
+
+  
+}
+
+void display_buffer_write_fast(Adafruit_PWMServoDriver *led_driver, uint8_t *rows){
+  led_driver->setPWM(0, 0, 2048 * rows[0]);
+  led_driver->setPWM(1, 0, 2048 * rows[1]);
+  led_driver->setPWM(2, 0, 2048 * rows[2]);
+   led_driver->setPWM(3, 0, 2048 * rows[3]);
+  led_driver->setPWM(4, 0, 2048 * rows[4]);
+   led_driver->setPWM(5, 0, 2048 * rows[5]);
+  led_driver->setPWM(6, 0, 2048 * rows[6]);
+  led_driver->setPWM(7, 0, 2048 * rows[7]);
+
 }
 
 
@@ -153,7 +251,7 @@ void setup() {
 	   led_driver.update();	
 	 */
 
-	display_scan_time = millis();
+	display_scan_time = micros();
 	display_col_sel = 1;
 
 	Serial.begin(9600);
@@ -178,6 +276,13 @@ void setup() {
 
     display_set_col(display_col_sel);
 
+  //set up bounce
+  bounce_x = 2;
+  bounce_y = 5;
+  bounce_dx = 1;
+  bounce_dy = 1;
+  bounce_time = millis();
+
 
 }
 
@@ -185,10 +290,8 @@ void setup() {
 
 
 void loop() {
-	// put your main code here, to run repeatedly:
-
-
 	//display col advance
+
 
 	if (micros() - display_scan_time > DISPLAY_SCAN_INTERVAL){
 		display_scan_time = micros();
@@ -203,10 +306,19 @@ void loop() {
 	}
 
 
-display_buffer_write(&led_driver, display_col_sel, test_graphic);
+  //display_set_col(bounce_x);
+  
+  if (millis() - bounce_time > BOUNCE_INTERVAL){
+    bounce(bounce_buffer, bounce_x, bounce_y, bounce_dx, bounce_dy);
+    bounce_time = millis();
+  }
+
+display_buffer_write(&led_driver, display_col_sel, bounce_buffer);
+
+
+//fill_row_buffer(row_buffer, test_graphic, display_col_sel);
+//display_buffer_write_fast(&led_driver, row_buffer);
 
 	//Serial.println(display_col_sel);
-
-
 
 }
