@@ -35,6 +35,7 @@ enum Diestate {
 
 enum Diestate die_state;
 unsigned long timestamp;
+bool tone_state;
 
 float temperature;
 
@@ -206,6 +207,7 @@ void setup() {
   die_state = STANDBY;
   Serial.begin(9600);
   die_index = 7;
+  tone_state = false;
 }
 
 
@@ -228,23 +230,33 @@ void loop() {
   //Serial.println(event.acceleration.y);
   switch (die_state) {
     case STANDBY:
-      if ((12 < event.acceleration.y) && millis() - timestamp > 500) {
+      if ((11 < event.acceleration.y) && millis() - timestamp > 500) {
         die_state = ROLLING;
         timestamp = millis();
+        tone(BUZZER_PIN, 123);
       }
       break;
     case ROLLING:
-      if ((millis() % 200) == 0) {
-        die_index = 6;
+      die_index = 6;
+      if (((millis() - timestamp) % 200) == 0) {
+        if (tone_state) {
+          tone(BUZZER_PIN, 110);
+          tone_state = true;
+        } else {
+          tone(BUZZER_PIN, 123);
+          tone_state = false;
+        }
       }
-      if (millis() - timestamp > 2000) {
+      if (millis() - timestamp > 1500) {
         die_state = DISPLAYING;
         die_index = (uint8_t)random(1, 6);
         timestamp = millis();
+        noTone(BUZZER_PIN);
+        tone(BUZZER_PIN, 454, 200);
       }
       break;
     case DISPLAYING:
-      if (millis() - timestamp > 500) {
+      if (millis() - timestamp > 100) {
         die_state = STANDBY;
         timestamp = millis();
       }
