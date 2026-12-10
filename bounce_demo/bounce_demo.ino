@@ -1,10 +1,15 @@
+/*
+ * ELE404 LED Matrix Thing Bounce Demo
+ * 
+ * "more bounce to the ounce"
+ */
+
 #include <Adafruit_PWMServoDriver.h>
 
 #include <Wire.h>
 #include <Arduino.h>
 
 #include <Temperature_LM75_Derived.h>
-
 
 #define BUZZER_PIN A0
 #define DISP_COL_0 2
@@ -104,24 +109,20 @@ void bounce(uint8_t *buffer, uint8_t &x, uint8_t &y, int8_t &dx, int8_t &dy){
 }
 
 
-
-
-
-
-void display_buffer_write(Adafruit_PWMServoDriver *led_driver, uint8_t columbine, uint8_t *buffer){
+void display_buffer_write(Adafruit_PWMServoDriver *led_driver, uint8_t col, uint8_t *buffer){
 	// column scanning is done externally
 	// set rows according to what col is seleced
 
 	// get row values based on col
 	uint8_t rows[8];
-	rows[0] = buffer[columbine];
-	rows[1] = buffer[columbine + 8];
-	rows[2] = buffer[columbine + 16];
-	rows[3] = buffer[columbine + 24];
-	rows[4] = buffer[columbine + 32];
-	rows[5] = buffer[columbine + 40];
-	rows[6] = buffer[columbine + 48];
-	rows[7] = buffer[columbine + 56];
+	rows[0] = buffer[col];
+	rows[1] = buffer[col + 8];
+	rows[2] = buffer[col + 16];
+	rows[3] = buffer[col + 24];
+	rows[4] = buffer[col + 32];
+	rows[5] = buffer[col + 40];
+	rows[6] = buffer[col + 48];
+	rows[7] = buffer[col + 56];
 
 	
 
@@ -146,7 +147,7 @@ void setup() {
 	for (uint8_t i = 0; i < 8; i++){
 		pinMode(cols[i], OUTPUT);
 	}
-
+led_driver.begin();
 
 	//led driver setup
 	led_driver.setOscillatorFrequency(27000000);
@@ -154,15 +155,11 @@ void setup() {
   Wire.setClock(400000); //400 khz i2c
   //Wire.setClock(1000000); //1000 khz i2c
 
-	// zero out
-
-
+	// zero out and setup
 	display_scan_time = micros();
 	display_col_sel = 1;
 
 	//Serial.begin(9600);
-	//single_test(0, 0);
-
 
 
 	pinMode(BNO085_NRST, OUTPUT);
@@ -174,15 +171,18 @@ void setup() {
 
 
     display_set_col(display_col_sel);
-
+ 
   //set up bounce
   randomSeed(temp_sensor.readTemperatureC());
   bounce_x = random(1, 7);
   bounce_y = random(1, 7);
+  
+
+  bounce_x = 2;
+  bounce_y = 3;
   bounce_dx = 1;
   bounce_dy = 1;
   bounce_time = millis();
-
 
 }
 
@@ -191,7 +191,7 @@ void setup() {
 
 void loop() {
 	//display col advance
-
+  //Serial.println("look here\n");
 
 	if (micros() - display_scan_time > DISPLAY_SCAN_INTERVAL){
 		display_scan_time = micros();
@@ -213,7 +213,7 @@ void loop() {
     bounce_time = millis();
   }
 
-display_buffer_write(&led_driver, display_col_sel, bounce_buffer);
+  display_buffer_write(&led_driver, display_col_sel, bounce_buffer);
 
 
 

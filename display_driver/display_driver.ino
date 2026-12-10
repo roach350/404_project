@@ -70,6 +70,30 @@ uint8_t test_graphic2[64] = {
         0, 0, 0, 1, 0, 0, 0, 0
 };
 
+
+uint8_t die_roll[64] = {  
+        0, 1, 1, 0, 0, 1, 1, 0,
+        0, 1, 1, 0, 0, 1, 1, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,
+        0, 1, 1, 0, 0, 1, 1, 0,
+        0, 1, 1, 0, 0, 1, 1, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,
+        0, 1, 1, 0, 0, 1, 1, 0,
+        0, 1, 1, 0, 0, 1, 1, 0
+};
+
+uint8_t die_roll5[64] = {  
+        0, 1, 1, 0, 0, 1, 1, 0,
+        0, 1, 1, 0, 0, 1, 1, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 1, 1, 0, 0, 0,
+        0, 0, 0, 1, 1, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,
+        0, 1, 1, 0, 0, 1, 1, 0,
+        0, 1, 1, 0, 0, 1, 1, 0
+};
+
+
 uint8_t bounce_buffer[64];
 
 uint8_t bounce_x, bounce_y;
@@ -303,13 +327,17 @@ void loop() {
 
 
   //display_set_col(bounce_x);
+
   
   if (millis() - bounce_time > BOUNCE_INTERVAL){
     bounce(bounce_buffer, bounce_x, bounce_y, bounce_dx, bounce_dy);
     bounce_time = millis();
   }
+  
 
 display_buffer_write(&led_driver, display_col_sel, bounce_buffer);
+
+//display_buffer_write(&led_driver, display_col_sel, die_roll5);
 
 
 //fill_row_buffer(row_buffer, test_graphic, display_col_sel);

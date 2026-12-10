@@ -1,3 +1,7 @@
+/*
+ * ELE404 LED Matrix Thing Thermometer Demo
+ */
+
 #include <Wire.h>
 #include <Arduino.h>
 #include <Adafruit_PWMServoDriver.h>
@@ -43,20 +47,20 @@ void display_set_col(uint8_t col){
   digitalWrite(display_cols[col], HIGH);
 }
 
-void display_buffer_write(Adafruit_PWMServoDriver *led_driver, uint8_t columbine, bool *buffer){
+void display_buffer_write(Adafruit_PWMServoDriver *led_driver, uint8_t col, bool *buffer){
   // column scanning is done externally
   // set rows according to what col is seleced
 
   // get row values based on col
   uint8_t rows[8];
-  rows[0] = buffer[columbine];
-  rows[1] = buffer[columbine + 8];
-  rows[2] = buffer[columbine + 16];
-  rows[3] = buffer[columbine + 24];
-  rows[4] = buffer[columbine + 32];
-  rows[5] = buffer[columbine + 40];
-  rows[6] = buffer[columbine + 48];
-  rows[7] = buffer[columbine + 56];
+  rows[0] = buffer[col];
+  rows[1] = buffer[col + 8];
+  rows[2] = buffer[col + 16];
+  rows[3] = buffer[col + 24];
+  rows[4] = buffer[col + 32];
+  rows[5] = buffer[col + 40];
+  rows[6] = buffer[col + 48];
+  rows[7] = buffer[col + 56];
 
   
 
@@ -196,6 +200,7 @@ void setup() {
     pinMode(display_cols[i], OUTPUT);
   }
 
+  // LED driver setup
   led_driver.begin();
   led_driver.setOscillatorFrequency(27000000);
   led_driver.setPWMFreq(1600);
@@ -205,7 +210,6 @@ void setup() {
   display_col_sel = 1;
   display_set_col(display_col_sel);
 
-//Serial.begin(9600);
 
   
 }
@@ -226,15 +230,10 @@ void loop() {
 
 
 
-temperature = temp_sensor.readTemperatureC();
-uint8_t temp_index = (uint8_t) temperature - 25;
+  temperature = temp_sensor.readTemperatureC();
+  uint8_t temp_index = (uint8_t) temperature - 25;
 
-tone(BUZZER_PIN, 400 + temp_index*10);
-//noTone(BUZZER_PIN);
-//analogWrite(BUZZER_PIN, 127);
-display_buffer_write(&led_driver, display_col_sel, temps[temp_index]);
+  tone(BUZZER_PIN, 400 + temp_index*10);
+  display_buffer_write(&led_driver, display_col_sel, temps[temp_index]);
 
-
-
-  
 }
