@@ -272,8 +272,9 @@ void setup() {
     display_set_col(display_col_sel);
 
   //set up bounce
-  bounce_x = 2;
-  bounce_y = 5;
+  randomSeed(millis());
+  bounce_x = random(1, 7);
+  bounce_y = random(1, 7);
   bounce_dx = 1;
   bounce_dy = 1;
   bounce_time = millis();
