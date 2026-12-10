@@ -1,7 +1,11 @@
+#include <Adafruit_ADXL343.h>
 #include <Wire.h>
 #include <Arduino.h>
+#include <Adafruit_Sensor.h>
 #include <Adafruit_PWMServoDriver.h>
-#include <Temperature_LM75_Derived.h>
+
+Adafruit_ADXL343 accel = Adafruit_ADXL343(12345);
+
 
 #define BUZZER_PIN A0
 #define DISP_COL_0 2
@@ -22,7 +26,15 @@
 
 //devices
 Adafruit_PWMServoDriver led_driver(PCA9685_ADDR);
-Generic_LM75 temp_sensor;
+
+enum Diestate {
+  STANDBY,
+  ROLLING,
+  DISPLAYING
+};
+
+enum Diestate die_state;
+unsigned long timestamp;
 
 float temperature;
 
@@ -31,7 +43,7 @@ uint8_t display_cols[8] = {DISP_COL_0, DISP_COL_1, DISP_COL_2, DISP_COL_3, DISP_
 
 unsigned long display_scan_time;
 uint8_t display_col_sel;
-
+uint8_t die_index;
 
 void display_set_col(uint8_t col){
 
@@ -74,119 +86,104 @@ void display_buffer_write(Adafruit_PWMServoDriver *led_driver, uint8_t columbine
 
 // temp graphics
 
-bool temp0[64] = {  
+bool die1[64] = {  
         0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 1, 0, 0, 0, 0,
+        0, 0, 0, 1, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0
+};
+
+bool die2[64] = {  
         0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0,
+        0, 1, 0, 0, 0, 1, 0, 0,
+        0, 1, 0, 0, 0, 1, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0
 
 };
 
-bool temp1[64] = {  
+bool die3[64] = {  
+        0, 0, 0, 1, 0, 0, 0, 0,
+        0, 0, 0, 1, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-        1, 1, 1, 1, 1, 1, 1, 1
+        0, 1, 0, 0, 0, 1, 0, 0,
+        0, 1, 0, 0, 0, 1, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0
 };
 
-bool temp2[64] = {  
+bool die4[64] = {  
+        0, 0, 0, 0, 0, 0, 0, 0,
+        0, 1, 0, 0, 0, 1, 0, 0,
+        0, 1, 0, 0, 0, 1, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1
-
+        0, 1, 0, 0, 0, 1, 0, 0,
+        0, 1, 0, 0, 0, 1, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0
 };
 
-bool temp3[64] = {  
+bool die5[64] = {  
         0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1
+        0, 1, 0, 0, 0, 1, 0, 0,
+        0, 1, 0, 0, 0, 1, 0, 0,
+        0, 0, 0, 1, 0, 0, 0, 0,
+        0, 0, 0, 1, 0, 0, 0, 0,
+        0, 1, 0, 0, 0, 1, 0, 0,
+        0, 1, 0, 0, 0, 1, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0
 };
 
-bool temp4[64] = {  
+bool die6[64] = {  
+        0, 1, 0, 0, 0, 1, 0, 0,
+        0, 1, 0, 0, 0, 1, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0,
+        0, 1, 0, 0, 0, 1, 0, 0,
+        0, 1, 0, 0, 0, 1, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1
+        0, 1, 0, 0, 0, 1, 0, 0,
+        0, 1, 0, 0, 0, 1, 0, 0
 };
 
-bool temp5[64] = {  
-        0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-        0, 0, 0, 0, 0, 0, 0, 0,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1
+bool rollpattern[64] = {  
+        1, 0, 1, 0, 1, 0, 1, 0,
+        0, 1, 0, 1, 0, 1, 0, 1,
+        1, 0, 1, 0, 1, 0, 1, 0,
+        0, 1, 0, 1, 0, 1, 0, 1,
+        1, 0, 1, 0, 1, 0, 1, 0,
+        0, 1, 0, 1, 0, 1, 0, 1,
+        1, 0, 1, 0, 1, 0, 1, 0,
+        0, 1, 0, 1, 0, 1, 0, 1
 };
 
-bool temp6[64] = {  
+bool dieEmpty[64] = {  
         0, 0, 0, 0, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1
-};
-
-bool temp7[64] = {  
         0, 0, 0, 0, 0, 0, 0, 0,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1
+        0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0
 };
 
-
-bool temp8[64] = {
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1,
-        1, 1, 1, 1, 1, 1, 1, 1
-};
-
-bool *temps[9] = {
-  temp0,
-  temp1,
-  temp2,
-  temp3,
-  temp4,
-  temp5,
-  temp6,
-  temp7,
-  temp8
-
+bool *dies[8] = {
+  die1,
+  die2,
+  die3,
+  die4,
+  die5,
+  die6,
+  rollpattern,
+  dieEmpty
 };
 
 void setup() {
@@ -199,16 +196,19 @@ void setup() {
   led_driver.begin();
   led_driver.setOscillatorFrequency(27000000);
   led_driver.setPWMFreq(1600);
-  Wire.setClock(400000); //400 khz i2c
 
   display_scan_time = micros();
   display_col_sel = 1;
   display_set_col(display_col_sel);
 
-//Serial.begin(9600);
-
-  
+  accel.begin();
+  timestamp = millis();
+  die_state = STANDBY;
+  Serial.begin(9600);
+  die_index = 7;
 }
+
+
 
 void loop() {
 
@@ -223,18 +223,32 @@ void loop() {
     display_set_col(display_col_sel);
     
   }
-
-
-
-temperature = temp_sensor.readTemperatureC();
-uint8_t temp_index = (uint8_t) temperature - 25;
-
-tone(BUZZER_PIN, 400 + temp_index*10);
-//noTone(BUZZER_PIN);
-//analogWrite(BUZZER_PIN, 127);
-display_buffer_write(&led_driver, display_col_sel, temps[temp_index]);
-
-
-
-  
+  sensors_event_t event;
+  accel.getEvent(&event);
+  //Serial.println(event.acceleration.y);
+  switch (die_state) {
+    case STANDBY:
+      if ((12 < event.acceleration.y) && millis() - timestamp > 500) {
+        die_state = ROLLING;
+        timestamp = millis();
+      }
+      break;
+    case ROLLING:
+      if ((millis() % 200) == 0) {
+        die_index = 6;
+      }
+      if (millis() - timestamp > 2000) {
+        die_state = DISPLAYING;
+        die_index = (uint8_t)random(1, 6);
+        timestamp = millis();
+      }
+      break;
+    case DISPLAYING:
+      if (millis() - timestamp > 500) {
+        die_state = STANDBY;
+        timestamp = millis();
+      }
+      break;
+  }
+  display_buffer_write(&led_driver, display_col_sel, dies[die_index]);
 }
